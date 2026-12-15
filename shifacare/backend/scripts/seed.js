@@ -1,0 +1,7 @@
+import dotenv from 'dotenv';import {fileURLToPath} from 'node:url';import {request,write,rpc,configured} from '../src/services/supabase.js';
+dotenv.config({path:fileURLToPath(new URL('../.env',import.meta.url))});
+if(!configured()||!process.env.DEMO_PASSWORD)throw Error('Configure backend/.env and DEMO_PASSWORD before provisioning.');
+const accounts=[['reception','Reception','receptionist'],['bilal','Bilal Hassan','patient'],['usama','Usama Tariq','patient'],['rabia','Rabia Anwar','patient'],['hira','Hira Siddiqui','patient']];
+const all=[];for(let page=1;;page++){const d=await request(`/auth/v1/admin/users?page=${page}&per_page=100`);all.push(...d.users);if(d.users.length<100)break;}
+let admin;for(const [slug,name,role] of accounts){const email=slug+'@shifacare.example';let u=all.find(u=>u.email===email);if(!u)u=await request('/auth/v1/admin/users',{method:'POST',body:{email,password:process.env.DEMO_PASSWORD,email_confirm:true}});else await request('/auth/v1/admin/users/'+u.id,{method:'PUT',body:{password:process.env.DEMO_PASSWORD,email_confirm:true}});await write('profiles',{id:u.id,full_name:name,email,role},{params:{on_conflict:'id'},prefer:'resolution=merge-duplicates,return=minimal'});if(role==='receptionist')admin=u.id;console.log('Provisioned '+email);}
+await rpc('reset_demo',{p_actor:admin,p_initial:true});console.log('Demo initialization complete (existing appointment changes preserved).');
